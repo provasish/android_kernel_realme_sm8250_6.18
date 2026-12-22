@@ -70,6 +70,9 @@ enum msm_dsi_controller {
 
 #define MSM_GPU_MAX_RINGS 4
 
+/* M0CONFIX: defined in msm_mdss.c */
+void msm_mdss_release_cont_splash_pm(struct device *dev);
+
 struct msm_drm_private {
 
 	struct drm_device *dev;

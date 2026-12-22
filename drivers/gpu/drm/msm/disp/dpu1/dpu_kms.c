@@ -1103,6 +1103,36 @@ static void _dpu_kms_mmu_destroy(struct dpu_kms *dpu_kms)
 	dpu_kms->base.vm = NULL;
 }
 
+/*
+ * M0CONFIX: drain the bootloader's continuous splash before DPU takes over.
+ *
+ * ABL leaves INTF1 autorefreshing the last splash frame. Enable TE, stop
+ * autorefresh and poll until MDP reports the frame has left, then release the
+ * MDSS runtime PM reference held since mdss_probe(). Returns 0 if the handoff
+ * was completed or if there was nothing to hand off.
+ */
+static int m0_cont_splash_handoff(struct dpu_kms *dpu_kms)
+{
+	struct dpu_hw_intf *intf;
+	struct device *mdss_dev;
+
+	intf = dpu_rm_get_intf(&dpu_kms->rm, INTF_1);
+	if (!intf || !intf->ops.disable_autorefresh) {
+		DPU_DEBUG("M0CONFIX: no INTF1 for cont splash handoff\n");
+		return 0;
+	}
+
+	intf->ops.disable_autorefresh(intf, 0, 2400);
+	pr_info("M0CONFIX: stopped inherited splash autorefresh on INTF%d\n",
+		intf->idx - INTF_0);
+
+	mdss_dev = dpu_kms->dev->dev->parent;
+	if (mdss_dev)
+		msm_mdss_release_cont_splash_pm(mdss_dev);
+
+	return 0;
+}
+
 static int _dpu_kms_mmu_init(struct dpu_kms *dpu_kms)
 {
 	struct drm_gpuvm *vm;
@@ -1176,16 +1206,6 @@ static int dpu_kms_hw_init(struct msm_kms *kms)
 		goto err_pm_put;
 	}
 
-	/*
-	 * Now we need to read the HW catalog and initialize resources such as
-	 * clocks, regulators, GDSC/MMAGIC, ioremap the register ranges etc
-	 */
-	rc = _dpu_kms_mmu_init(dpu_kms);
-	if (rc) {
-		DPU_ERROR("dpu_kms_mmu_init failed: %d\n", rc);
-		goto err_pm_put;
-	}
-
 	dpu_kms->mdss = qcom_ubwc_config_get_data();
 	if (IS_ERR(dpu_kms->mdss)) {
 		rc = PTR_ERR(dpu_kms->mdss);
@@ -1202,6 +1222,28 @@ static int dpu_kms_hw_init(struct msm_kms *kms)
 	rc = dpu_rm_init(dev, &dpu_kms->rm, dpu_kms->catalog, dpu_kms->mdss, dpu_kms->mmio);
 	if (rc) {
 		DPU_ERROR("rm init failed: %d\n", rc);
+		goto err_pm_put;
+	}
+
+	/*
+	 * M0CONFIX: ABL hands over to Linux with the DPU still autorefreshing
+	 * the 60 Hz splash frame. Stop it and let the in-flight frame drain
+	 * *before* attaching the DPU IOMMU domain and releasing the MDSS
+	 * runtime PM hold taken in mdss_probe(). Otherwise a child probe can
+	 * gate DISP_CC_MDSS_MDP_CLK mid-frame, MDP raises FIFO underflow and
+	 * the panel keeps a truncated/blank frame forever.
+	 */
+	rc = m0_cont_splash_handoff(dpu_kms);
+	if (rc)
+		DPU_ERROR("cont splash handoff: %d\n", rc);
+
+	/*
+	 * Now we need to read the HW catalog and initialize resources such as
+	 * clocks, regulators, GDSC/MMAGIC, ioremap the register ranges etc
+	 */
+	rc = _dpu_kms_mmu_init(dpu_kms);
+	if (rc) {
+		DPU_ERROR("dpu_kms_mmu_init failed: %d\n", rc);
 		goto err_pm_put;
 	}
 

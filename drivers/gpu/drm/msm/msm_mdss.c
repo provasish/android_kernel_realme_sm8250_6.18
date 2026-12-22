@@ -44,6 +44,7 @@ struct msm_mdss {
 	struct icc_path *mdp_path[2];
 	u32 num_mdp_paths;
 	struct icc_path *reg_bus_path;
+	bool cont_splash_rpm_held;
 };
 
 static int msm_mdss_parse_data_bus_icc_path(struct device *dev,
@@ -497,6 +498,34 @@ static const struct dev_pm_ops mdss_pm_ops = {
 	SET_RUNTIME_PM_OPS(mdss_runtime_suspend, mdss_runtime_resume, NULL)
 };
 
+/*
+ * M0CONFIX: ABL leaves the DPU scanning out its 60 Hz splash frame when it
+ * hands over to Linux. If a child probe (the DSI version read is the usual
+ * one) gates DISP_CC_MDSS_MDP_CLK or GCC_DISP_HF_AXI_CLK while that scanout
+ * is in flight, MDP raises CMD_MDP_FIFO_UNDERFLOW and the panel ends up
+ * holding a truncated or blank frame -- the connector stays
+ * disconnected/disabled and the screen never comes back.
+ *
+ * mdss_probe() therefore keeps a runtime PM reference across the child
+ * probes and dpu_kms_hw_init() drops it once it has stopped autorefresh and
+ * let the in-flight splash frame finish.
+ */
+void msm_mdss_release_cont_splash_pm(struct device *dev)
+{
+	struct msm_mdss *mdss;
+
+	if (!dev)
+		return;
+
+	mdss = dev_get_drvdata(dev);
+	if (!mdss || !mdss->cont_splash_rpm_held)
+		return;
+
+	dev_info(dev, "M0CONFIX: releasing continuous splash runtime PM hold\n");
+	mdss->cont_splash_rpm_held = false;
+	pm_runtime_put(dev);
+}
+
 static int mdss_probe(struct platform_device *pdev)
 {
 	struct msm_mdss *mdss;
@@ -511,6 +540,15 @@ static int mdss_probe(struct platform_device *pdev)
 	platform_set_drvdata(pdev, mdss);
 
 	/*
+	 * M0CONFIX: hold MDSS runtime PM active while the children probe so
+	 * that none of them can clock-gate MDP underneath the bootloader's
+	 * splash scanout. Released by dpu_kms_hw_init() after autorefresh is
+	 * stopped. See msm_mdss_release_cont_splash_pm().
+	 */
+	if (!pm_runtime_resume_and_get(dev))
+		mdss->cont_splash_rpm_held = true;
+
+	/*
 	 * MDP5/DPU based devices don't have a flat hierarchy. There is a top
 	 * level parent: MDSS, and children: MDP5/DPU, DSI, HDMI, eDP etc.
 	 * Populate the children devices, find the MDP5/DPU node, and then add
@@ -519,6 +557,7 @@ static int mdss_probe(struct platform_device *pdev)
 	ret = of_platform_populate(dev->of_node, NULL, NULL, dev);
 	if (ret) {
 		DRM_DEV_ERROR(dev, "failed to populate children devices\n");
+		msm_mdss_release_cont_splash_pm(dev);
 		msm_mdss_destroy(mdss);
 		return ret;
 	}
@@ -531,6 +570,7 @@ static void mdss_remove(struct platform_device *pdev)
 	struct msm_mdss *mdss = platform_get_drvdata(pdev);
 
 	of_platform_depopulate(&pdev->dev);
+	msm_mdss_release_cont_splash_pm(&pdev->dev);
 
 	msm_mdss_destroy(mdss);
 }

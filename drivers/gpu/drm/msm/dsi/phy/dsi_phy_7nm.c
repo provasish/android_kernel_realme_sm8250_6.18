@@ -1021,6 +1021,23 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
 			timing->shared_timings.clk_pre = 0x24;
 			timing->shared_timings.clk_post = 0x11;
 			pr_info("dsi 7nm phy apply SM8250 1.372G timings\n");
+		} else if (clk_req->bitclk_rate == 830000000UL) {
+			/*
+			 * RMX3371 AMS662ZS01, read back from the PHY as the
+			 * bootloader programs it:
+			 * 00 1d 07 07 23 22 07 07 05 02 04 00 18 17
+			 */
+			timing->clk_zero = 0x1d;
+			timing->clk_prepare = 0x07;
+			timing->clk_trail = 0x07;
+			timing->hs_exit = 0x23;
+			timing->hs_zero = 0x22;
+			timing->hs_prepare = 0x07;
+			timing->hs_trail = 0x07;
+			timing->hs_rqst = 0x05;
+			timing->shared_timings.clk_pre = 0x18;
+			timing->shared_timings.clk_post = 0x17;
+			pr_info("dsi 7nm phy apply SM8250 830M timings\n");
 		}
 	}
 
