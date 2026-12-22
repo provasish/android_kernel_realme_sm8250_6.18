@@ -446,6 +446,9 @@ static int blkdev_roset(struct block_device *bdev, unsigned cmd,
 
 	if (get_user(n, (int __user *)arg))
 		return -EFAULT;
+	/* blk_ro_lock (test only, see blk-core.c): read-only stays read-only */
+	if (blk_ro_lock && !n && bdev_test_flag(bdev, BD_READ_ONLY))
+		return -EPERM;
 	if (bdev->bd_disk->fops->set_read_only) {
 		ret = bdev->bd_disk->fops->set_read_only(bdev, n);
 		if (ret)

@@ -529,14 +529,36 @@ static int __init fail_make_request_debugfs(void)
 late_initcall(fail_make_request_debugfs);
 #endif /* CONFIG_FAIL_MAKE_REQUEST */
 
-static inline void bio_check_ro(struct bio *bio)
+/*
+ * RMX3371 bring-up, test only. With blk_ro_lock=1 on the command line, a
+ * write bio to a read-only block device fails instead of only warning, and
+ * BLKROSET cannot make a read-only device writable again. debug-init marks
+ * the partitions stock Android must not touch read-only before it starts
+ * Android init on this kernel.
+ */
+bool blk_ro_lock __ro_after_init;
+
+static int __init setup_blk_ro_lock(char *str)
+{
+	return !kstrtobool(str, &blk_ro_lock);
+}
+__setup("blk_ro_lock=", setup_blk_ro_lock);
+
+/* Returns true if the bio must fail (blk_ro_lock). */
+static inline bool bio_check_ro(struct bio *bio)
 {
 	if (op_is_write(bio_op(bio)) && bdev_read_only(bio->bi_bdev)) {
 		if (op_is_flush(bio->bi_opf) && !bio_sectors(bio))
-			return;
+			return false;
+
+		if (blk_ro_lock) {
+			pr_warn_ratelimited("blk_ro_lock: failed a write to read-only %pg\n",
+					    bio->bi_bdev);
+			return true;
+		}
 
 		if (bdev_test_flag(bio->bi_bdev, BD_RO_WARNED))
-			return;
+			return false;
 
 		bdev_set_flag(bio->bi_bdev, BD_RO_WARNED);
 
@@ -547,6 +569,7 @@ static inline void bio_check_ro(struct bio *bio)
 		pr_warn("Trying to write to read-only block-device %pg\n",
 			bio->bi_bdev);
 	}
+	return false;
 }
 
 int should_fail_bio(struct bio *bio)
@@ -804,7 +827,8 @@ void submit_bio_noacct(struct bio *bio)
 
 	if (should_fail_bio(bio))
 		goto end_io;
-	bio_check_ro(bio);
+	if (unlikely(bio_check_ro(bio)))
+		goto end_io;
 	if (!bio_flagged(bio, BIO_REMAPPED)) {
 		if (unlikely(bio_check_eod(bio)))
 			goto end_io;
