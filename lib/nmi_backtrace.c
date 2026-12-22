@@ -70,7 +70,7 @@ void nmi_trigger_cpumask_backtrace(const cpumask_t *mask,
 	}
 
 	/* Wait for up to 10 seconds for all CPUs to do the backtrace */
-	for (i = 0; i < 10 * 1000; i++) {
+	for (i = 0; i < 300; i++) {
 		if (cpumask_empty(to_cpumask(backtrace_mask)))
 			break;
 		mdelay(1);

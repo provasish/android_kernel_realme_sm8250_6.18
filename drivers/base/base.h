@@ -173,12 +173,21 @@ static inline int driver_match_device(const struct device_driver *drv,
 	return drv->bus->match ? drv->bus->match(dev, drv) : 1;
 }
 
+extern bool m0_skip_sync_state;
+bool m0_ss_should_skip(struct device *dev);
 static inline void dev_sync_state(struct device *dev)
 {
+	bool skip = m0_skip_sync_state || m0_ss_should_skip(dev);
+
+	pr_info("m0: sync_state %s%s\n", dev_name(dev),
+		skip ? " (skipped)" : "");
+	if (skip)
+		return;
 	if (dev->bus->sync_state)
 		dev->bus->sync_state(dev);
 	else if (dev->driver && dev->driver->sync_state)
 		dev->driver->sync_state(dev);
+	pr_info("m0: sync_state %s done\n", dev_name(dev));
 }
 
 int driver_add_groups(const struct device_driver *drv, const struct attribute_group **groups);

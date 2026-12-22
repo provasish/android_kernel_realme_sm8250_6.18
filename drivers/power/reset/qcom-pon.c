@@ -80,6 +80,16 @@ int qpnp_pon_modem_pwr_off(enum pon_power_off_type type)
 }
 EXPORT_SYMBOL_GPL(qpnp_pon_modem_pwr_off);
 
+/*
+ * Debug aid: write this reboot-mode magic at probe, so that an unexpected
+ * warm reset (watchdog, firmware) is handled by the bootloader like
+ * "reboot <mode>" (e.g. 2 = bootloader with the pm8150 PON), keeping
+ * pstore for the next boot. 0 (default) changes nothing.
+ */
+static unsigned int sticky_mode;
+module_param(sticky_mode, uint, 0444);
+MODULE_PARM_DESC(sticky_mode, "reboot-mode magic to arm at probe (debug)");
+
 static int qcom_pon_reboot_mode_write(struct reboot_mode_driver *reboot,
 				    unsigned int magic)
 {
@@ -120,6 +130,16 @@ static int qcom_pon_probe(struct platform_device *pdev)
 	if (error)
 		return error;
 
+	{
+		/* Debug: why did the last boot end? PON/POFF/fault reasons, raw. */
+		u8 r1[8], r2[16];
+
+		if (!regmap_bulk_read(pon->regmap, pon->baseaddr + 0x08, r1, sizeof(r1)) &&
+		    !regmap_bulk_read(pon->regmap, pon->baseaddr + 0xc0, r2, sizeof(r2)))
+			dev_info(&pdev->dev, "reset regs 08: %*ph c0: %*ph\n",
+				 (int)sizeof(r1), r1, (int)sizeof(r2), r2);
+	}
+
 	reason_shift = (long)of_device_get_match_data(&pdev->dev);
 
 	if (reason_shift != NO_REASON_SHIFT) {
@@ -131,6 +151,10 @@ static int qcom_pon_probe(struct platform_device *pdev)
 			dev_err(&pdev->dev, "can't register reboot mode\n");
 			return error;
 		}
+		if (sticky_mode && !qcom_pon_reboot_mode_write(&pon->reboot_mode,
+							      sticky_mode))
+			dev_info(&pdev->dev, "armed reboot mode 0x%x\n",
+				 sticky_mode);
 	}
 
 	platform_set_drvdata(pdev, pon);

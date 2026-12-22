@@ -1189,6 +1189,35 @@ int device_links_check_suppliers(struct device *dev)
  * to make sure the sync_state() is called in a timely fashion and the
  * put_device() is called on this device.
  */
+bool m0_skip_sync_state;
+core_param(m0_skip_sync_state, m0_skip_sync_state, bool, 0444);
+
+/* m0 debug: comma-separated name substrings whose sync_state() is skipped. */
+static char m0_ss_skip[256];
+static struct kparam_string m0_ss_skip_kps = { .maxlen = sizeof(m0_ss_skip), .string = m0_ss_skip };
+core_param_cb(m0_ss_skip, &param_ops_string, &m0_ss_skip_kps, 0444);
+
+bool m0_ss_should_skip(struct device *dev)
+{
+	const char *p = m0_ss_skip, *name = dev_name(dev);
+	char tok[64];
+
+	while (*p) {
+		size_t n = strcspn(p, ",");
+
+		if (n && n < sizeof(tok)) {
+			memcpy(tok, p, n);
+			tok[n] = 0;
+			if (strstr(name, tok))
+				return true;
+		}
+		p += n;
+		if (*p == ',')
+			p++;
+	}
+	return false;
+}
+
 static void __device_links_queue_sync_state(struct device *dev,
 					    struct list_head *list)
 {
