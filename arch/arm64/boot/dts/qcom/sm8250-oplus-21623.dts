@@ -1,0 +1,680 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Realme GT Neo 3T (RMX3371, project 21623, SM8250-AC) Linux 6.18 board DTS.
+ *
+ * Rails, pins and panel timings are copied from the stock device tree.
+ */
+
+/dts-v1/;
+
+#include "sm8250-oplus-common.dtsi"
+
+/*
+ * The battery gauge, the MP2650 charger and the Type-C controller stay off
+ * until the board boots without them. RK826 SuperVOOC is not described.
+ */
+#define RMX3371_CHARGING 0
+
+/* Parts the common file describes and this board does not have. */
+/delete-node/ &vreg_s4a_1p8;
+/delete-node/ &pm8150b_sbu_in;
+/delete-node/ &fsa4480;
+/delete-node/ &tfa98xx_34;
+/delete-node/ &tfa98xx_35;
+/delete-node/ &tert_mi2s_sd1_active;
+/delete-node/ &vol_down_n;
+/delete-node/ &cpu7_opp21;
+
+/ {
+	model = "Realme GT Neo 3T (RMX3371)";
+	compatible = "realme,rmx3371", "qcom,sm8250";
+
+	oplus,dtsi_no = <21623>;
+	oplus,project-id = <21623>;
+
+	aliases {
+		serial0 = &uart12;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	reserved-memory {
+		removed_mem: memory@80b00000 {
+			reg = <0x0 0x80b00000 0x0 0xcd00000>;
+			no-map;
+		};
+
+		camera_mem: memory@8dc00000 {
+			reg = <0x0 0x8dc00000 0x0 0x500000>;
+			no-map;
+		};
+
+		wlan_mem: memory@8e100000 {
+			reg = <0x0 0x8e100000 0x0 0x100000>;
+			no-map;
+		};
+
+		ipa_fw_mem: memory@8e200000 {
+			reg = <0x0 0x8e200000 0x0 0x10000>;
+			no-map;
+		};
+
+		ipa_gsi_mem: memory@8e210000 {
+			reg = <0x0 0x8e210000 0x0 0xa000>;
+			no-map;
+		};
+
+		gpu_mem: memory@8e21a000 {
+			reg = <0x0 0x8e21a000 0x0 0x2000>;
+			no-map;
+		};
+
+		npu_mem: memory@8e300000 {
+			reg = <0x0 0x8e300000 0x0 0x500000>;
+			no-map;
+		};
+
+		video_mem: memory@8e800000 {
+			reg = <0x0 0x8e800000 0x0 0x500000>;
+			no-map;
+		};
+
+		cvp_mem: memory@8ed00000 {
+			reg = <0x0 0x8ed00000 0x0 0x500000>;
+			no-map;
+		};
+
+		cdsp_mem: memory@8f200000 {
+			reg = <0x0 0x8f200000 0x0 0x1400000>;
+			no-map;
+		};
+
+		slpi_mem: memory@90600000 {
+			reg = <0x0 0x90600000 0x0 0x1500000>;
+			no-map;
+		};
+
+		adsp_mem: memory@91b00000 {
+			reg = <0x0 0x91b00000 0x0 0x2500000>;
+			no-map;
+		};
+
+		spss_mem: memory@94000000 {
+			reg = <0x0 0x94000000 0x0 0x100000>;
+			no-map;
+		};
+
+		cdsp_secure_heap: memory@94100000 {
+			reg = <0x0 0x94100000 0x0 0x4600000>;
+			no-map;
+		};
+
+		cont_splash_mem: memory@9c000000 {
+			reg = <0x0 0x9c000000 0x0 0x2300000>;
+			no-map;
+		};
+
+		dfps_data_mem: memory@9e300000 {
+			reg = <0x0 0x9e300000 0x0 0x100000>;
+			no-map;
+		};
+
+		kboot_uboot_logmem: memory@9fe00000 {
+			reg = <0x0 0x9fe00000 0x0 0x200000>;
+			no-map;
+		};
+
+		ramoops@b0000000 {
+			compatible = "ramoops";
+			reg = <0x0 0xb0000000 0x0 0x3ff000>;
+			record-size = <0x40000>;
+			console-size = <0x40000>;
+			ftrace-size = <0x40000>;
+			pmsg-size = <0x200000>;
+			ecc-size = <0>;
+			no-map;
+		};
+
+		linux,cma {
+			compatible = "shared-dma-pool";
+			alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
+			reusable;
+			alignment = <0x0 0x400000>;
+			size = <0x0 0x2000000>;
+			linux,cma-default;
+		};
+
+		adsp_region {
+			compatible = "shared-dma-pool";
+			alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
+			reusable;
+			alignment = <0x0 0x400000>;
+			size = <0x0 0xc00000>;
+		};
+
+		sdsp_region {
+			compatible = "shared-dma-pool";
+			alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
+			reusable;
+			alignment = <0x0 0x400000>;
+			size = <0x0 0x800000>;
+		};
+
+		cdsp_region {
+			compatible = "shared-dma-pool";
+			alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
+			reusable;
+			alignment = <0x0 0x400000>;
+			size = <0x0 0x400000>;
+		};
+
+		qseecom_mem: qseecom_region {
+			compatible = "shared-dma-pool";
+			alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
+			reusable;
+			alignment = <0x0 0x400000>;
+			size = <0x0 0x1400000>;
+		};
+
+		qseecom_ta_mem: qseecom_ta_region {
+			compatible = "shared-dma-pool";
+			alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
+			reusable;
+			alignment = <0x0 0x400000>;
+			size = <0x0 0x1000000>;
+		};
+
+		user_contig_mem: user_contig_region {
+			compatible = "shared-dma-pool";
+			alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
+			reusable;
+			alignment = <0x0 0x400000>;
+			size = <0x0 0x1000000>;
+		};
+
+		xbl_uefi_log: memory@80880000 {
+			reg = <0x0 0x80880000 0x0 0x14000>;
+			no-map;
+		};
+
+		ramoops_devinfo: memory@b03ff000 {
+			reg = <0x0 0xb03ff000 0x0 0x1000>;
+			no-map;
+		};
+	};
+
+	sm8250-ssc {
+		compatible = "oplus,sm8250-ssc";
+		oplus,project-id = <21623>;
+		vdd-supply = <&vreg_l10c_3p0>;
+		vddio-supply = <&vreg_l8c_1p8>;
+	};
+
+	oplus_fp_common {
+		compatible = "oplus,fp_common";
+		oplus,default-chip-name = "G_OPTICAL_G3S";
+		oplus,default-vendor-chip = <11>;
+		oplus,fp_gpio_num = <1>;
+		oplus,fp-id0-gpios = <&tlmm 9 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&fp_id_default>;
+
+		jiiov_optical {
+			oplus,fp-id = <0>;
+			vendor-chip = <0x20>;
+			eng-menu = "-1,-1";
+			chip-name = "JIIOV_0301";
+		};
+
+		goodix_optical_G3S {
+			oplus,fp-id = <1>;
+			vendor-chip = <11>;
+			eng-menu = "-1,-1";
+			chip-name = "G_OPTICAL_G3S";
+		};
+	};
+};
+
+/* Volume down is on the PMIC RESIN input (pon_resin). */
+&gpio_keys {
+	pinctrl-0 = <&vol_up_n>;
+
+	/delete-node/ key-vol-down;
+};
+
+/* SD870: the prime core tops out at 3.19 GHz. */
+&cpu7_opp_table {
+	cpu7_opp21: opp-3187200000 {
+		opp-hz = /bits/ 64 <3187200000>;
+		opp-peak-kBps = <8368000 51609600>;
+	};
+};
+
+&apps_rsc {
+	regulators-1 {
+		vreg_s4a_1p8: smps4 {
+			regulator-name = "vreg_s4a_1p8";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1920000>;
+			regulator-always-on;
+		};
+	};
+};
+
+&vreg_s5a_1p9 {
+	regulator-min-microvolt = <1904000>;
+	regulator-max-microvolt = <1904000>;
+};
+
+&vreg_s6a_0p95 {
+	regulator-min-microvolt = <952000>;
+	regulator-max-microvolt = <952000>;
+};
+
+&vreg_s8c_1p3 {
+	regulator-min-microvolt = <1352000>;
+	regulator-max-microvolt = <1352000>;
+};
+
+&vreg_bob {
+	regulator-min-microvolt = <3008000>;
+	regulator-max-microvolt = <4000000>;
+};
+
+/* Panel VDD */
+&vreg_l13a_ts_3p0 {
+	regulator-min-microvolt = <3008000>;
+	regulator-max-microvolt = <3008000>;
+};
+
+/* Panel VDDIO */
+&vreg_l14a_1p8 {
+	regulator-min-microvolt = <1650000>;
+	regulator-max-microvolt = <1880000>;
+};
+
+/* Fingerprint */
+&vreg_l16a_2p7 {
+	regulator-min-microvolt = <3024000>;
+	regulator-max-microvolt = <3304000>;
+};
+
+&vreg_l17a_3p0 {
+	regulator-min-microvolt = <2496000>;
+	regulator-max-microvolt = <3008000>;
+};
+
+&vreg_l18a_0p92 {
+	regulator-min-microvolt = <800000>;
+	regulator-max-microvolt = <920000>;
+};
+
+/* Panel VOUT */
+&vreg_l2c_1p2 {
+	regulator-min-microvolt = <1120000>;
+	regulator-max-microvolt = <1304000>;
+};
+
+/* Touch VCC */
+&vreg_l11c_3p3 {
+	regulator-min-microvolt = <3008000>;
+	regulator-max-microvolt = <3008000>;
+	/delete-property/ regulator-always-on;
+};
+
+&mdss_dsi0 {
+	vdda-supply = <&vreg_l9a_1p2>;
+	refgen-supply = <&refgen>;
+	status = "okay";
+
+	display_panel: panel@0 {
+		compatible = "samsung,ams662zs01";
+		oplus,sdm-panel-name = "samsung ams662zs01 dsc cmd 21623";
+		/* The rate the bootloader programs; 800 MHz is stock's other one. */
+		oplus,sdm-bit-clk-rate = /bits/ 64 <830000000>;
+		oplus,sdm-transfer-time-us = <7700>;
+		reg = <0>;
+
+		vddio-supply = <&vreg_l14a_1p8>;
+		vout-supply = <&vreg_l2c_1p2>;
+		vdd-supply = <&vreg_l13a_ts_3p0>;
+
+		reset-gpios = <&tlmm 75 GPIO_ACTIVE_LOW>;
+		vout-gpios = <&tlmm 125 GPIO_ACTIVE_HIGH>;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&panel_reset_pins &panel_vsync_pins &panel_vout_pins>;
+
+		port {
+			panel_in_0: endpoint {
+				remote-endpoint = <&mdss_dsi0_out>;
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	data-lanes = <0 1 2 3>;
+	remote-endpoint = <&panel_in_0>;
+	qcom,te-source = "mdp_vsync_p";
+};
+
+&i2c1 {
+	/* No NFC on this board. */
+	status = "disabled";
+	/delete-node/ nq@28;
+};
+
+&i2c11 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	aw8697_haptic@5a {
+		compatible = "awinic,aw8697_haptic";
+		reg = <0x5a>;
+		reset-gpio = <&tlmm 72 GPIO_ACTIVE_HIGH>;
+		irq-gpio = <&tlmm 47 GPIO_ACTIVE_HIGH>;
+		qcom,device_id = <815>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&aw_irq_gpio_default>;
+	};
+};
+
+&i2c13 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	/* FT3658U; edt-ft5x06 reads the same point registers. */
+	touchscreen@38 {
+		compatible = "focaltech,ft8719";
+		reg = <0x38>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <39 IRQ_TYPE_LEVEL_LOW>;
+		reset-gpios = <&tlmm 38 GPIO_ACTIVE_LOW>;
+		vcc-supply = <&vreg_l11c_3p3>;
+		iovcc-supply = <&vreg_l1c_1p8>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ts_int_active &ts_reset_active>;
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <2400>;
+	};
+};
+
+/* No SBU mux and no TFA98xx amplifiers. */
+&i2c15 {
+	status = "disabled";
+};
+
+&i2c16 {
+	/* Stock has the DA9313 disabled and an unused charge pump at 0x68. */
+	/delete-node/ da9313-divider@68;
+
+#if !RMX3371_CHARGING
+	bq27541-battery@55 {
+		status = "disabled";
+	};
+#endif
+};
+
+#if !RMX3371_CHARGING
+/delete-node/ &pm8150b_hs_in;
+/delete-node/ &pm8150b_ss_in;
+/delete-node/ &usb_1_dwc3_hs_out;
+
+&mp2650_charger {
+	status = "disabled";
+};
+
+&discrete_charger {
+	status = "disabled";
+};
+
+&pm8150b_typec {
+	status = "disabled";
+};
+#else
+/delete-node/ &pm8150b_ss_in;
+#endif
+
+/* The port is USB 2.0 only; peripheral keeps ADB independent of Type-C. */
+&usb_1 {
+	qcom,select-utmi-as-pipe-clk;
+};
+
+&usb_1_dwc3 {
+	dr_mode = "peripheral";
+	maximum-speed = "high-speed";
+	phys = <&usb_1_hsphy>;
+	phy-names = "usb2-phy";
+	/delete-property/ usb-role-switch;
+	/delete-property/ role-switch-default-mode;
+};
+
+&usb_1_qmpphy {
+	status = "disabled";
+};
+
+&usb_1_qmpphy_out {
+	/delete-property/ remote-endpoint;
+};
+
+&uart12 {
+	status = "okay";
+};
+
+&qup_uart6_default {
+	/delete-property/ pins;
+	/delete-property/ function;
+
+	cts-rx-pins {
+		pins = "gpio16", "gpio19";
+		function = "qup6";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	rts-pins {
+		pins = "gpio17";
+		function = "qup6";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+
+	tx-pins {
+		pins = "gpio18";
+		function = "qup6";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+};
+
+&wlan_en_state {
+	drive-strength = <16>;
+	output-low;
+	bias-pull-up;
+	/delete-property/ bias-pull-down;
+};
+
+&bt_en_state {
+	output-low;
+};
+
+/*
+ * SDX55 modem on PCIe2. MSIs go through the GIC's message based SPIs; the
+ * modem needs more vectors than the root port's own MSI block routes.
+ */
+&intc {
+	msi-controller;
+	mbi-ranges = <864 32>;
+	mbi-alias = <0x0 0x17a10000>;
+};
+
+&pcie2 {
+	msi-parent = <&intc>;
+	status = "okay";
+
+	pcie@0 {
+		modem@0,0 {
+			reg = <0x10000 0x0 0x0 0x0 0x0>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&ap2mdm_active>, <&mdm2ap_active>;
+			ap2mdm-status-gpios = <&tlmm 56 GPIO_ACTIVE_HIGH>;
+			ap2mdm-errfatal-gpios = <&tlmm 57 GPIO_ACTIVE_HIGH>;
+			mdm2ap-status-gpios = <&tlmm 3 GPIO_ACTIVE_HIGH>;
+			mdm2ap-errfatal-gpios = <&tlmm 1 GPIO_ACTIVE_HIGH>;
+		};
+	};
+};
+
+&pcie2_phy {
+	vdda-phy-supply = <&vreg_l5a_0p88>;
+	vdda-pll-supply = <&vreg_l9a_1p2>;
+	status = "okay";
+};
+
+&wcd938x {
+	qcom,micbias1-microvolt = <2700000>;
+	qcom,micbias2-microvolt = <2700000>;
+	qcom,micbias3-microvolt = <2700000>;
+	qcom,micbias4-microvolt = <1800000>;
+	/delete-property/ qcom,hphl-jack-type-normally-closed;
+	/delete-property/ qcom,typec-analog-mux;
+};
+
+&swr0 {
+	status = "okay";
+
+	left_spkr: speaker@0,3 {
+		compatible = "sdw10217211000";
+		reg = <0 3>;
+		powerdown-gpios = <&tlmm 26 GPIO_ACTIVE_LOW>;
+		#thermal-sensor-cells = <0>;
+		sound-name-prefix = "SpkrLeft";
+		#sound-dai-cells = <0>;
+	};
+
+	right_spkr: speaker@0,4 {
+		compatible = "sdw10217211000";
+		reg = <0 4>;
+		powerdown-gpios = <&tlmm 127 GPIO_ACTIVE_LOW>;
+		#thermal-sensor-cells = <0>;
+		sound-name-prefix = "SpkrRight";
+		#sound-dai-cells = <0>;
+	};
+};
+
+&wsamacro {
+	status = "okay";
+};
+
+&sound {
+	/delete-property/ pinctrl-0;
+	/delete-property/ pinctrl-names;
+
+	audio-routing =
+		"SpkrLeft IN", "WSA_SPK1 OUT",
+		"SpkrRight IN", "WSA_SPK2 OUT",
+		"IN1_HPHL", "HPHL_OUT",
+		"IN2_HPHR", "HPHR_OUT",
+		"AMIC1", "MIC BIAS1",
+		"AMIC2", "MIC BIAS2",
+		"AMIC3", "MIC BIAS3",
+		"AMIC4", "MIC BIAS3",
+		"AMIC5", "MIC BIAS4",
+		"TX SWR_ADC0", "ADC1_OUTPUT",
+		"TX SWR_ADC1", "ADC2_OUTPUT",
+		"TX SWR_ADC2", "ADC3_OUTPUT",
+		"TX SWR_ADC3", "ADC4_OUTPUT",
+		"TX SWR_DMIC0", "DMIC1_OUTPUT",
+		"TX SWR_DMIC1", "DMIC2_OUTPUT",
+		"TX SWR_DMIC2", "DMIC3_OUTPUT",
+		"TX SWR_DMIC3", "DMIC4_OUTPUT",
+		"TX SWR_DMIC4", "DMIC5_OUTPUT",
+		"TX SWR_DMIC5", "DMIC6_OUTPUT",
+		"TX SWR_DMIC6", "DMIC7_OUTPUT",
+		"TX SWR_DMIC7", "DMIC8_OUTPUT";
+
+	/delete-node/ tert-mi2s-playback-dai-link;
+
+	wsa-dai-link {
+		link-name = "WSA Playback";
+		cpu {
+			sound-dai = <&q6afedai WSA_CODEC_DMA_RX_0>;
+		};
+		codec {
+			sound-dai = <&left_spkr>, <&right_spkr>, <&swr0 0>, <&wsamacro 0>;
+		};
+		platform {
+			sound-dai = <&q6routing>;
+		};
+	};
+};
+
+&tlmm {
+	panel_reset_pins: panel-reset-state {
+		pins = "gpio75";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+	panel_vsync_pins: panel-vsync-state {
+		pins = "gpio66";
+		function = "mdp_vsync";
+		drive-strength = <16>;
+		bias-pull-down;
+	};
+
+	panel_vout_pins: panel-vout-state {
+		pins = "gpio125";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+	ts_int_active: ts-int-active-state {
+		pins = "gpio39";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	ts_reset_active: ts-reset-active-state {
+		pins = "gpio38";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	fp_id_default: fp-id-default-state {
+		pins = "gpio9";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+		input-enable;
+	};
+
+	aw_irq_gpio_default: aw-irq-gpio-default-state {
+		pins = "gpio47";
+		function = "gpio";
+		drive-strength = <2>;
+		input-enable;
+		bias-pull-up;
+	};
+
+	ap2mdm_active: ap2mdm-active-state {
+		pins = "gpio56", "gpio57";
+		function = "gpio";
+		drive-strength = <16>;
+		bias-disable;
+	};
+
+	mdm2ap_active: mdm2ap-active-state {
+		pins = "gpio1", "gpio3";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+	};
+};

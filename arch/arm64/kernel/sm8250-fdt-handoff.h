@@ -243,11 +243,17 @@ static int __init sm8250_prepare_fdt(void *dst, size_t capacity,
 		return -FDT_ERR_BADVALUE;
 
 	stock_proj = fdt_getprop(stock, 0, "oplus,dtsi_no", &len);
-	if (!stock_proj || len != sizeof(*stock_proj))
+	if (!stock_proj || len < (int)sizeof(*stock_proj) ||
+	    len % sizeof(*stock_proj))
 		return -FDT_ERR_BADVALUE;
-	proj_val = fdt32_ld(stock_proj);
 
-	stage = sm8250_find_stage_dtb(proj_val, &stage_size);
+	/* One stock base DTB can serve several projects (e.g. 0x5477, 0x54e5). */
+	stage = NULL;
+	proj_val = 0;
+	for (i = 0; i < len / (int)sizeof(*stock_proj) && !stage; i++) {
+		proj_val = fdt32_ld(stock_proj + i);
+		stage = sm8250_find_stage_dtb(proj_val, &stage_size);
+	}
 	if (!stage)
 		return -FDT_ERR_NOTFOUND;
 
