@@ -13,7 +13,7 @@
  * The battery gauge, the MP2650 charger and the Type-C controller stay off
  * until the board boots without them. RK826 SuperVOOC is not described.
  */
-#define RMX3371_CHARGING 0
+#define RMX3371_CHARGING 1
 
 /* Parts the common file describes and this board does not have. */
 /delete-node/ &vreg_s4a_1p8;
