@@ -88,6 +88,10 @@ configure_kernel() {
     echo "error: unsupported BUILD_MODE='$BUILD_MODE' (use fast or release)" >&2
     exit 2
   fi
+  # Board options win over the shared ones; EXTRA_FRAGMENT wins over both.
+  [[ -f "$ROOT_DIR/boards/$OPLUS_TARGET/kernel.fragment" ]] &&
+    frags+=("$ROOT_DIR/boards/$OPLUS_TARGET/kernel.fragment")
+  [[ -n "${EXTRA_FRAGMENT:-}" ]] && frags+=("$EXTRA_FRAGMENT")
   KCONFIG_CONFIG="$KERNEL_OUT/.config" \
     "$ROOT_DIR/scripts/kconfig/merge_config.sh" -m -O "$KERNEL_OUT" \
     "$KERNEL_OUT/.config" "${frags[@]}"
