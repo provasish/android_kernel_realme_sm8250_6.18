@@ -63,3 +63,6 @@ CONFIG_ZRAM=y
 CONFIG_PPP=y
 CONFIG_USB_CONFIGFS_RNDIS=y
 CONFIG_MEMCG_V1=y
+
+# The ROM's libvintf aborts system_server on "android17" in the release name.
+CONFIG_LOCALVERSION="-sm8250"
