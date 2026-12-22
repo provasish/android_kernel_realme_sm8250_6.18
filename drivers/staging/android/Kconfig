@@ -10,4 +10,11 @@ config ASHMEM
 	  It is, in theory, a good memory allocator for low-memory devices,
 	  because it can discard shared memory units when under memory pressure.
 
+config ASHMEM_C
+	bool "ashmem in C, for builds without Rust"
+	depends on SHMEM && MEMFD_CREATE && !ASHMEM
+	help
+	  /dev/ashmem and the ashmem ioctls on memfds, for builds without
+	  Rust. Unpinned memory is never purged.
+
 source "drivers/staging/android/ion/Kconfig"
