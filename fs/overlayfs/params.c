@@ -43,6 +43,16 @@ module_param_named(metacopy, ovl_metacopy_def, bool, 0644);
 MODULE_PARM_DESC(metacopy,
 		 "Default to on or off for the metadata only copy up feature");
 
+/*
+ * m0: Android fs_mgr only mounts fstab overlay entries when this parameter
+ * exists (the old ACK override_creds patch), then passes
+ * "override_creds=off". That option is accepted and ignored below, so the
+ * mount uses the mounter's creds like a plain overlayfs mount.
+ */
+static bool m0_ovl_override_creds = true;
+module_param_named(override_creds, m0_ovl_override_creds, bool, 0444);
+MODULE_PARM_DESC(override_creds, "Android fs_mgr compat (override_creds=off is ignored)");
+
 enum ovl_opt {
 	Opt_lowerdir,
 	Opt_lowerdir_add,
@@ -655,6 +665,10 @@ static int ovl_parse_param(struct fs_context *fc, struct fs_parameter *param)
 		 */
 		return invalfc(fc, "No changes allowed in reconfigure");
 	}
+
+	if (!strcmp(param->key, "override_creds") &&
+	    param->type == fs_value_is_string)
+		return 0;
 
 	opt = fs_parse(fc, ovl_parameter_spec, param, &result);
 	if (opt < 0)

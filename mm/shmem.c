@@ -93,7 +93,7 @@ static struct vfsmount *shm_mnt __ro_after_init;
 
 #include "internal.h"
 
-#ifdef CONFIG_ASHMEM
+#if IS_ENABLED(CONFIG_ASHMEM) || IS_ENABLED(CONFIG_ASHMEM_C)
 #include "../drivers/staging/android/ashmem.h"
 #endif
 
@@ -5352,7 +5352,7 @@ static const struct address_space_operations shmem_aops = {
 	.error_remove_folio = shmem_error_remove_folio,
 };
 
-#ifdef CONFIG_ASHMEM
+#if IS_ENABLED(CONFIG_ASHMEM) || IS_ENABLED(CONFIG_ASHMEM_C)
 static long shmem_ashmem_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	if (!(SHMEM_I(file_inode(file))->flags & SHMEM_FL_MEMFD))
@@ -5374,7 +5374,7 @@ static const struct file_operations shmem_file_operations = {
 	.splice_write	= iter_file_splice_write,
 	.fallocate	= shmem_fallocate,
 #endif
-#ifdef CONFIG_ASHMEM
+#if IS_ENABLED(CONFIG_ASHMEM) || IS_ENABLED(CONFIG_ASHMEM_C)
 	.unlocked_ioctl	= shmem_ashmem_ioctl,
 #ifdef CONFIG_COMPAT
 	.compat_ioctl	= shmem_ashmem_ioctl,

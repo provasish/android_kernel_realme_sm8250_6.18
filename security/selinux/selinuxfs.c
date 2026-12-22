@@ -132,6 +132,13 @@ static ssize_t sel_read_enforce(struct file *filp, char __user *buf,
 }
 
 #ifdef CONFIG_SECURITY_SELINUX_DEVELOP
+/*
+ * m0 debug (RAM boot bring-up only): keep SELinux permissive even when
+ * Android init asks for enforcing, so the debug shell can keep logging.
+ */
+static bool m0_selinux_permissive;
+core_param(m0_selinux_permissive, m0_selinux_permissive, bool, 0444);
+
 static ssize_t sel_write_enforce(struct file *file, const char __user *buf,
 				 size_t count, loff_t *ppos)
 
@@ -157,6 +164,10 @@ static ssize_t sel_write_enforce(struct file *file, const char __user *buf,
 		goto out;
 
 	new_value = !!scan_value;
+	if (new_value && m0_selinux_permissive) {
+		pr_warn("m0: SELinux enforcing request ignored (m0_selinux_permissive)\n");
+		new_value = false;
+	}
 
 	old_value = enforcing_enabled();
 	if (new_value != old_value) {
