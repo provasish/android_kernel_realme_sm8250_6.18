@@ -32,6 +32,7 @@
       "partition": "none",
       "panel_family": "ams662zs01",
       "dtb_name": "qcom/sm8250-oplus-21623.dtb",
+      "extra_dtbs": ["qcom/sm8250-oplus-21733.dtb"],
       "dts_ready": true
     }
   },
@@ -73,6 +74,10 @@
       "device": "Realme GT Neo 2"
     },
     "21623": {
+      "codename": "rmx3371",
+      "device": "Realme GT Neo 3T"
+    },
+    "21733": {
       "codename": "rmx3371",
       "device": "Realme GT Neo 3T"
     }

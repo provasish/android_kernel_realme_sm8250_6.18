@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# Realme GT Neo 3T (RMX3371, Project 21623, SM8250-AC)
+# Realme GT Neo 3T (RMX3371, Projects 21623 and 21733, SM8250-AC)
 
 OPLUS_BOARD_NAME            ?= rmx3371
 OPLUS_PROJECT_ID            ?= 21623
