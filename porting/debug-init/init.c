@@ -1631,6 +1631,29 @@ static void android_helper(void)
 		   "echo \"m0-helper: fingerprint feature hidden rc=$? i=$i "
 		   "zygote=$(getprop init.svc.zygote) $(head -c 20 $F)\" > /dev/kmsg", 0);
 	/*
+	 * Sensors: the RAM /data has none of the files the sensor services
+	 * expect. Same steps as boards/common/dlkm-loader/service.sh: the kernel
+	 * has its own qrtr name server, copy the vendor scripts, allow the
+	 * discovery and start whatever stopped in the meantime.
+	 */
+	android_sh("L(){ echo \"m0-sns: $*\" > /dev/kmsg; }; "
+		   "stop vendor.qrtr-ns; i=0; "
+		   "while [ ! -d /data/vendor ] && [ $i -lt 600 ]; do "
+		   "sleep 0.1; i=$((i+1)); done; "
+		   "D=/data/vendor/sensors/scripts; mkdir -p $D; "
+		   "cp -f /vendor/etc/sensors/scripts/* $D/; "
+		   "chown -R system:system /data/vendor/sensors; "
+		   "chmod 755 $D; chmod 660 $D/*; "
+		   "setprop persist.vendor.sensors.allow_non_default_discovery true; "
+		   "L \"$(ls $D | wc -l) scripts after $i polls\"; i=0; "
+		   "while [ $i -lt 25 ]; do [ -e /dev/adsprpc-smd ] && "
+		   "[ -e /dev/sdsprpc-smd ] && [ -e /dev/sensors ] && break; "
+		   "sleep 1; i=$((i+1)); done; "
+		   "L \"$(ls /dev/sensors /dev/*sprpc-smd 2>&1 | tr '\\n' ' ') after $i s\"; "
+		   "for s in vendor.sensors vendor.sensors-hal-2-0-multihal; do "
+		   "t=$(getprop init.svc.$s); L \"$s [$t]\"; "
+		   "[ \"$t\" = stopped ] && setprop ctl.start $s; done", 0);
+	/*
 	 * WLAN (QCA6390, ath11k_pci): its probe at boot finds no firmware, as
 	 * /vendor is not mounted yet. Once the SLPI block has added the modem
 	 * partition to the search path, find the vendor (cnss) firmware, link
@@ -1727,6 +1750,41 @@ static void android_helper(void)
 	android_sh("logcat -b all -v threadtime; while :; do sleep 2; "
 		   "logcat -b all -v threadtime -T 1; done", 0);
 	exit(0);
+}
+
+/*
+ * "mods": load the out-of-tree modules the build put in /m0mod. Run it before
+ * "android": the device nodes then exist when ueventd sets their modes, and
+ * the camera and codec HALs find them. A command of its own, so that a module
+ * that crashes can be left out of the next boot.
+ */
+static void cmd_mods(void)
+{
+	static const char *const mods[] = { "msm-vidc", "camera" };
+	char path[64];
+	int fd, i;
+
+	if (handed_off) {
+		out("mods: only before \"android\"\n");
+		return;
+	}
+	for (i = 0; i < 2; i++) {
+		snprintf(path, sizeof(path), "/m0mod/%s.ko", mods[i]);
+		fd = open(path, O_RDONLY | O_CLOEXEC);
+		if (fd < 0) {
+			out("mods: %s: errno %d\n", path, errno);
+			continue;
+		}
+		note("mods: loading %s", mods[i]);
+		if (syscall(__NR_finit_module, fd, "", 0) < 0) {
+			note("mods: %s: errno %d", mods[i], errno);
+			out("mods: %s: errno %d\n", mods[i], errno);
+		} else {
+			note("mods: %s loaded", mods[i]);
+			out("mods: %s loaded\n", mods[i]);
+		}
+		close(fd);
+	}
 }
 
 static void cmd_android(int dry, int follow)
@@ -1839,6 +1897,8 @@ static void cmd_help(void)
 	    "  guard                  make all but metadata/super read-only,\n"
 	    "                         check it (no undo until reboot)\n"
 	    "  ramdata [off|fbe|plain] /data for android: RAM image (FBE or not) or none\n"
+	    "  mods                   before android: load the video and camera\n"
+	    "                         modules\n"
 	    "  android [dry|follow]   guard, then hand PID 1 to the stock /init;\n"
 	    "                         dry = guard and checks only, follow = the\n"
 	    "                         shell then streams the kernel log\n"
@@ -1956,6 +2016,8 @@ static void run_cmd(char *line)
 		cmd_crc(argv);
 	else if (!strcmp(argv[0], "guard"))
 		guard();
+	else if (!strcmp(argv[0], "mods"))
+		cmd_mods();
 	else if (!strcmp(argv[0], "ramdata") && argc <= 2) {
 		for (err = 0; argc == 2 && err < 3; err++)
 			if (!strcmp(argv[1], ramdata_names[err]))
