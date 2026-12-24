@@ -424,7 +424,7 @@
 };
 
 &i2c16 {
-	/* Stock has the DA9313 disabled and an unused charge pump at 0x68. */
+	/* The charge pump of this board is on the bus of the MP2650. */
 	/delete-node/ da9313-divider@68;
 
 #if !RMX3371_CHARGING
@@ -452,6 +452,34 @@
 };
 #else
 /delete-node/ &pm8150b_ss_in;
+
+&i2c5 {
+	/* One of DA9313, SD77313, MAX77932 or MAX77938, the driver finds out. */
+	charge_pump-divider@68 {
+		compatible = "oplus,charge_pump-divider";
+		reg = <0x68>;
+		oplus,charge_pump-hwid-gpio = <&tlmm 33 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "charge_pump_hwid_active", "charge_pump_hwid_sleep";
+		pinctrl-0 = <&charge_pump_hwid_active>;
+		pinctrl-1 = <&charge_pump_hwid_sleep>;
+	};
+};
+
+&tlmm {
+	charge_pump_hwid_active: charge-pump-hwid-active-state {
+		pins = "gpio33";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	charge_pump_hwid_sleep: charge-pump-hwid-sleep-state {
+		pins = "gpio33";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+};
 #endif
 
 /* The port is USB 2.0 only; peripheral keeps ADB independent of Type-C. */
