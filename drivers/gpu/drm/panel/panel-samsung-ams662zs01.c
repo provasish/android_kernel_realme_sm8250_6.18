@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Samsung AMS662ZS01 1080x2400 120 Hz 8-bit DSC command-mode AMOLED panel
+ * Samsung AMS662ZS01 1080x2400 60/120 Hz 8-bit DSC command-mode AMOLED panel
  * driver for the Realme GT Neo 3T (RMX3371, project 21623, SM8250-AC).
  *
  * The command sequences, PPS, timings and the under-display-fingerprint
@@ -40,9 +40,13 @@ struct samsung_ams662zs01 {
 	bool prepared;
 	bool hbm_active;
 	u16 last_bl;
+	int vrefresh;
 };
 
-/* Stock wait after the brightness write in the HBM on/off sequences (us) */
+/*
+ * Stock wait after the brightness write in the HBM on/off sequences (us) at
+ * 120 Hz. Stock waits twice as long at 60 Hz.
+ */
 static unsigned int hbm_delay_us = 10000;
 module_param(hbm_delay_us, uint, 0644);
 
@@ -75,6 +79,27 @@ static const u8 ams662zs01_pps_cmd[1 + 128] = {
 	0xf4,
 };
 
+static unsigned int ams662zs01_hbm_delay_us(struct samsung_ams662zs01 *ctx)
+{
+	unsigned int delay_us = clamp(READ_ONCE(hbm_delay_us), 0U, 50000U);
+
+	return ctx->vrefresh <= 60 ? delay_us * 2 : delay_us;
+}
+
+/* Stock qcom,mdss-dsi-timing-switch-command of the 60 and 120 Hz timings */
+static void ams662zs01_write_rate(struct mipi_dsi_multi_context *dsi_ctx, int vrefresh)
+{
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
+	if (vrefresh <= 60)
+		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x60, 0x00, 0x00);
+	else
+		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x60, 0x08, 0x00);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf7, 0x0f);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
+	if (vrefresh <= 60)
+		mipi_dsi_msleep(dsi_ctx, 17);
+}
+
 static int samsung_ams662zs01_set_hbm_locked(struct samsung_ams662zs01 *ctx, bool enable)
 {
 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
@@ -91,7 +116,7 @@ static int samsung_ams662zs01_set_hbm_locked(struct samsung_ams662zs01 *ctx, boo
 		/* Stock qcom,mdss-dsi-hbm-on-command */
 		mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
 		mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x51, 0x07, 0xff);
-		delay_us = clamp(READ_ONCE(hbm_delay_us), 0U, 50000U);
+		delay_us = ams662zs01_hbm_delay_us(ctx);
 		if (!dsi_ctx.accum_err && delay_us)
 			usleep_range(delay_us, delay_us + 50);
 		mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x91, 0x02, 0x00);
@@ -113,7 +138,7 @@ static int samsung_ams662zs01_set_hbm_locked(struct samsung_ams662zs01 *ctx, boo
 		mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x53, 0x20);
 		mipi_dsi_dcs_write_var_seq_multi(&dsi_ctx, 0x51,
 						 restore_bl >> 8, restore_bl & 0xff);
-		delay_us = clamp(READ_ONCE(hbm_delay_us), 0U, 50000U);
+		delay_us = ams662zs01_hbm_delay_us(ctx);
 		if (!dsi_ctx.accum_err && delay_us)
 			usleep_range(delay_us, delay_us + 50);
 		mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x91, 0x02, 0x01);
@@ -188,6 +213,29 @@ static int ams662zs01_ofp_set_brightness(void *priv, u32 val)
 	return ret < 0 ? ret : 0;
 }
 
+static int ams662zs01_ofp_set_refresh_rate(void *priv, int vrefresh)
+{
+	struct samsung_ams662zs01 *ctx = priv;
+	struct mipi_dsi_multi_context dsi_ctx;
+
+	if (!ctx)
+		return -ENODEV;
+
+	mutex_lock(&ctx->lock);
+	if (!ctx->prepared) {
+		mutex_unlock(&ctx->lock);
+		return -ENODEV;
+	}
+
+	dsi_ctx = (struct mipi_dsi_multi_context){ .dsi = ctx->dsi };
+	ctx->dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
+	ams662zs01_write_rate(&dsi_ctx, vrefresh);
+	if (!dsi_ctx.accum_err)
+		ctx->vrefresh = vrefresh;
+	mutex_unlock(&ctx->lock);
+	return dsi_ctx.accum_err;
+}
+
 static const struct oplus_display_panel_desc ams662zs01_oplus_desc = {
 	.version = "ams662zs01",
 	.manufacture = "samsung1024",
@@ -204,6 +252,7 @@ static const struct oplus_display_panel_desc ams662zs01_oplus_desc = {
 	.set_hbm = ams662zs01_ofp_set_hbm,
 	.get_brightness = ams662zs01_ofp_get_brightness,
 	.set_brightness = ams662zs01_ofp_set_brightness,
+	.set_refresh_rate = ams662zs01_ofp_set_refresh_rate,
 };
 
 static inline struct samsung_ams662zs01 *to_samsung_ams662zs01(struct drm_panel *panel)
@@ -275,11 +324,17 @@ static int samsung_ams662zs01_on(struct samsung_ams662zs01 *ams662zs01)
 	mipi_dsi_dcs_write_seq_multi(&ctx, 0xf2, 0x00);
 	mipi_dsi_dcs_write_seq_multi(&ctx, 0xf0, 0xa5, 0xa5);
 
-	/* 120 Hz, the only rate the stock DTBO offers */
-	mipi_dsi_dcs_write_seq_multi(&ctx, 0xf0, 0x5a, 0x5a);
-	mipi_dsi_dcs_write_seq_multi(&ctx, 0x60, 0x08, 0x00);
-	mipi_dsi_dcs_write_seq_multi(&ctx, 0xf7, 0x0f);
-	mipi_dsi_dcs_write_seq_multi(&ctx, 0xf0, 0xa5, 0xa5);
+	ams662zs01->vrefresh = 120;
+	if (ams662zs01->connector && ams662zs01->connector->state &&
+	    ams662zs01->connector->state->crtc &&
+	    ams662zs01->connector->state->crtc->state) {
+		int vrefresh = drm_mode_vrefresh(
+			&ams662zs01->connector->state->crtc->state->adjusted_mode);
+
+		if (vrefresh > 0)
+			ams662zs01->vrefresh = vrefresh;
+	}
+	ams662zs01_write_rate(&ctx, ams662zs01->vrefresh);
 
 	mipi_dsi_dcs_write_seq_multi(&ctx, MIPI_DCS_WRITE_CONTROL_DISPLAY, 0x20);
 
@@ -396,6 +451,21 @@ static const struct drm_display_mode samsung_ams662zs01_modes[] = {
 		.height_mm = 153,
 		.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
 	},
+	{
+		/* Stock 60 Hz timing: same vertical timing, longer line */
+		.clock = (1080 + 540 + 10 + 40) * (2400 + 21 + 2 + 9) * 60 / 1000,
+		.hdisplay = 1080,
+		.hsync_start = 1080 + 540,
+		.hsync_end = 1080 + 540 + 10,
+		.htotal = 1080 + 540 + 10 + 40,
+		.vdisplay = 2400,
+		.vsync_start = 2400 + 21,
+		.vsync_end = 2400 + 21 + 2,
+		.vtotal = 2400 + 21 + 2 + 9,
+		.width_mm = 70,
+		.height_mm = 153,
+		.type = DRM_MODE_TYPE_DRIVER,
+	},
 };
 
 static int samsung_ams662zs01_get_modes(struct drm_panel *panel,
@@ -413,7 +483,8 @@ static int samsung_ams662zs01_get_modes(struct drm_panel *panel,
 		if (!mode)
 			return -ENOMEM;
 
-		drm_mode_set_name(mode);
+		snprintf(mode->name, DRM_DISPLAY_MODE_LEN, "%dx%dx%dcmd",
+			 mode->hdisplay, mode->vdisplay, drm_mode_vrefresh(mode));
 		mode->type = samsung_ams662zs01_modes[i].type;
 		connector->display_info.width_mm = mode->width_mm;
 		connector->display_info.height_mm = mode->height_mm;

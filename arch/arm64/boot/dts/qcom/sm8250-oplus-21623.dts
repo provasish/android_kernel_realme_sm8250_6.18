@@ -338,6 +338,7 @@
 		/* The rate the bootloader programs; 800 MHz is stock's other one. */
 		oplus,sdm-bit-clk-rate = /bits/ 64 <830000000>;
 		oplus,sdm-transfer-time-us = <7700>;
+		oplus,sdm-refresh-rates = <120 60>;
 		reg = <0>;
 
 		vddio-supply = <&vreg_l14a_1p8>;
