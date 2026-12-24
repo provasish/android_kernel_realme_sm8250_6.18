@@ -30,6 +30,7 @@ struct qcom_pon {
 	struct regmap *regmap;
 	u32 baseaddr;
 	struct reboot_mode_driver reboot_mode;
+	struct notifier_block disarm_nb;
 	long reason_shift;
 };
 
@@ -84,7 +85,8 @@ EXPORT_SYMBOL_GPL(qpnp_pon_modem_pwr_off);
  * Debug aid: write this reboot-mode magic at probe, so that an unexpected
  * warm reset (watchdog, firmware) is handled by the bootloader like
  * "reboot <mode>" (e.g. 2 = bootloader with the pm8150 PON), keeping
- * pstore for the next boot. 0 (default) changes nothing.
+ * pstore for the next boot. An orderly reboot or power off clears it again.
+ * 0 (default) changes nothing.
  */
 static unsigned int sticky_mode;
 module_param(sticky_mode, uint, 0444);
@@ -105,6 +107,16 @@ static int qcom_pon_reboot_mode_write(struct reboot_mode_driver *reboot,
 		dev_err(pon->dev, "update reboot mode bits failed\n");
 
 	return ret;
+}
+
+/* Runs before the reboot-mode core, which then writes the requested mode. */
+static int qcom_pon_disarm(struct notifier_block *nb, unsigned long action,
+			   void *cmd)
+{
+	struct qcom_pon *pon = container_of(nb, struct qcom_pon, disarm_nb);
+
+	qcom_pon_reboot_mode_write(&pon->reboot_mode, 0);
+	return NOTIFY_DONE;
 }
 
 static int qcom_pon_probe(struct platform_device *pdev)
@@ -151,10 +163,16 @@ static int qcom_pon_probe(struct platform_device *pdev)
 			dev_err(&pdev->dev, "can't register reboot mode\n");
 			return error;
 		}
-		if (sticky_mode && !qcom_pon_reboot_mode_write(&pon->reboot_mode,
-							      sticky_mode))
-			dev_info(&pdev->dev, "armed reboot mode 0x%x\n",
-				 sticky_mode);
+		if (sticky_mode) {
+			pon->disarm_nb.notifier_call = qcom_pon_disarm;
+			pon->disarm_nb.priority = 128;
+			error = devm_register_reboot_notifier(&pdev->dev,
+							      &pon->disarm_nb);
+			if (!error && !qcom_pon_reboot_mode_write(&pon->reboot_mode,
+								  sticky_mode))
+				dev_info(&pdev->dev, "armed reboot mode 0x%x\n",
+					 sticky_mode);
+		}
 	}
 
 	platform_set_drvdata(pdev, pon);
