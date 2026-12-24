@@ -24,6 +24,7 @@
 
 #define SMEM_SENSOR		130
 #define SSC_USE_REGISTRY	0xff
+#define SM8250_SSC_SOFT_MAG_LEN	18
 
 struct sm8250_sensor_hw {
 	u8 name, bus, direction, irq;
@@ -447,6 +448,7 @@ static const struct sm8250_ssc_board_entry sm8250_ssc_boards[] = {
 	{ .project_id = 19805, .info = &kebab_19805_board },
 	{ .project_id = 20061, .info = &findx3_20061_board },
 	{ .project_id = 21623, .info = &rmx3371_21623_board },
+	{ .project_id = 21733, .info = &rmx3371_21623_board },
 };
 
 static const struct sm8250_sensor_info *sm8250_ssc_lookup_board(struct device *dev, u32 *out_proj)
@@ -475,6 +477,7 @@ static int sm8250_ssc_populate_smem(struct device *dev)
 	struct sm8250_sensor_info *info;
 	struct device_node *node;
 	struct rproc *slpi = NULL;
+	u32 soft_mag[SM8250_SSC_SOFT_MAG_LEN];
 	size_t size = 0;
 	u32 proj = 0;
 	int ret = 0;
@@ -518,6 +521,11 @@ static int sm8250_ssc_populate_smem(struct device *dev)
 	}
 
 	memcpy(info, board, sizeof(*info));
+	/* A region variant can bring its own values for the second compass. */
+	if (!of_property_read_u32_array(dev->of_node, "oplus,soft-mag-parameter",
+					soft_mag, ARRAY_SIZE(soft_mag)))
+		memcpy(info->sensor[2].hw[1].parameter, soft_mag,
+		       sizeof(soft_mag));
 	wmb();
 	dev_info(dev, "sm8250_ssc: populated SMEM_SENSOR(130) %zu bytes for project %u before SLPI boot\n",
 		 size, proj);
