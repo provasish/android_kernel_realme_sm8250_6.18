@@ -3,6 +3,9 @@
 # Pack a recovery-flashable AnyKernel3 zip for RMX3371 from the Image that
 # build.sh next to this script made. Builds nothing and flashes nothing.
 #
+# --ak3 is a checkout of https://github.com/provasish/AnyKernel3; its tools and
+# banner are used with the anykernel.sh next to this script.
+#
 # --dtb is the dtb section of the phone's stock boot image. The bootloader
 # checks and patches it, the kernel takes the runtime data from it and then
 # uses its own device tree. It is not part of this repository.
@@ -45,6 +48,7 @@ mkdir -p "$z/patch" "$z/ramdisk" "$(dirname "$out")"
 : > "$z/patch/placeholder"
 : > "$z/ramdisk/placeholder"
 cp -r "$ak3/META-INF" "$ak3/tools" "$ak3/LICENSE" "$z/"
+[ ! -f "$ak3/banner" ] || cp "$ak3/banner" "$z/"
 cp "$here/anykernel.sh" "$z/"
 [ -z "$name" ] || sed -i "s|^kernel\.string=.*|kernel.string=$name|" "$z/anykernel.sh"
 cp "$image" "$z/Image"

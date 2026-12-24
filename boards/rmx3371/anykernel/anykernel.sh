@@ -4,7 +4,7 @@
 ### AnyKernel setup
 # begin properties
 properties() { '
-kernel.string=Linux 6.18 for RMX3371
+kernel.string=El-Diablo by provasish
 do.devicecheck=1
 do.modules=0
 do.systemless=1
