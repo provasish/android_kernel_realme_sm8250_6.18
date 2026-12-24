@@ -17,11 +17,6 @@
 
 /* Parts the common file describes and this board does not have. */
 /delete-node/ &vreg_s4a_1p8;
-/delete-node/ &pm8150b_sbu_in;
-/delete-node/ &fsa4480;
-/delete-node/ &tfa98xx_34;
-/delete-node/ &tfa98xx_35;
-/delete-node/ &tert_mi2s_sd1_active;
 /delete-node/ &vol_down_n;
 /delete-node/ &cpu7_opp21;
 
@@ -410,9 +405,21 @@
 	};
 };
 
-/* No SBU mux and no TFA98xx amplifiers. */
-&i2c15 {
-	status = "disabled";
+/* GPIO 11 has to stay high for the switch to see a USB-C headset. */
+&fsa4480 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&fsa_hs_det>;
+};
+
+/* The amplifiers have no reset line here and the channels are swapped. */
+&tfa98xx_34 {
+	/delete-property/ reset-gpios;
+	tfa_channel = <1>;
+};
+
+&tfa98xx_35 {
+	/delete-property/ reset-gpios;
+	tfa_channel = <0>;
 };
 
 &i2c16 {
@@ -515,76 +522,6 @@
 	qcom,micbias3-microvolt = <2700000>;
 	qcom,micbias4-microvolt = <1800000>;
 	/delete-property/ qcom,hphl-jack-type-normally-closed;
-	/delete-property/ qcom,typec-analog-mux;
-};
-
-&swr0 {
-	status = "okay";
-
-	left_spkr: speaker@0,3 {
-		compatible = "sdw10217211000";
-		reg = <0 3>;
-		powerdown-gpios = <&tlmm 26 GPIO_ACTIVE_LOW>;
-		#thermal-sensor-cells = <0>;
-		sound-name-prefix = "SpkrLeft";
-		#sound-dai-cells = <0>;
-	};
-
-	right_spkr: speaker@0,4 {
-		compatible = "sdw10217211000";
-		reg = <0 4>;
-		powerdown-gpios = <&tlmm 127 GPIO_ACTIVE_LOW>;
-		#thermal-sensor-cells = <0>;
-		sound-name-prefix = "SpkrRight";
-		#sound-dai-cells = <0>;
-	};
-};
-
-&wsamacro {
-	status = "okay";
-};
-
-&sound {
-	/delete-property/ pinctrl-0;
-	/delete-property/ pinctrl-names;
-
-	audio-routing =
-		"SpkrLeft IN", "WSA_SPK1 OUT",
-		"SpkrRight IN", "WSA_SPK2 OUT",
-		"IN1_HPHL", "HPHL_OUT",
-		"IN2_HPHR", "HPHR_OUT",
-		"AMIC1", "MIC BIAS1",
-		"AMIC2", "MIC BIAS2",
-		"AMIC3", "MIC BIAS3",
-		"AMIC4", "MIC BIAS3",
-		"AMIC5", "MIC BIAS4",
-		"TX SWR_ADC0", "ADC1_OUTPUT",
-		"TX SWR_ADC1", "ADC2_OUTPUT",
-		"TX SWR_ADC2", "ADC3_OUTPUT",
-		"TX SWR_ADC3", "ADC4_OUTPUT",
-		"TX SWR_DMIC0", "DMIC1_OUTPUT",
-		"TX SWR_DMIC1", "DMIC2_OUTPUT",
-		"TX SWR_DMIC2", "DMIC3_OUTPUT",
-		"TX SWR_DMIC3", "DMIC4_OUTPUT",
-		"TX SWR_DMIC4", "DMIC5_OUTPUT",
-		"TX SWR_DMIC5", "DMIC6_OUTPUT",
-		"TX SWR_DMIC6", "DMIC7_OUTPUT",
-		"TX SWR_DMIC7", "DMIC8_OUTPUT";
-
-	/delete-node/ tert-mi2s-playback-dai-link;
-
-	wsa-dai-link {
-		link-name = "WSA Playback";
-		cpu {
-			sound-dai = <&q6afedai WSA_CODEC_DMA_RX_0>;
-		};
-		codec {
-			sound-dai = <&left_spkr>, <&right_spkr>, <&swr0 0>, <&wsamacro 0>;
-		};
-		platform {
-			sound-dai = <&q6routing>;
-		};
-	};
 };
 
 &tlmm {
@@ -629,6 +566,14 @@
 		drive-strength = <2>;
 		bias-pull-up;
 		input-enable;
+	};
+
+	fsa_hs_det: fsa-hs-det-state {
+		pins = "gpio11";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+		output-high;
 	};
 
 	aw_irq_gpio_default: aw-irq-gpio-default-state {
