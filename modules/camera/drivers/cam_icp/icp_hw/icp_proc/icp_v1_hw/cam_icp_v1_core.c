@@ -375,8 +375,9 @@ static int cam_icp_v1_power_collapse(struct cam_hw_info *icp_v1_info)
 			PC_POLL_DELAY_US, PC_POLL_TIMEOUT_US,
 			ICP_V1_CSR_STANDBYWFI,
 			ICP_V1_CSR_STANDBYWFI, &status)) {
-		CAM_ERR(CAM_ICP, "WFI poll timed out: status=0x%08x", status);
-		return -ETIMEDOUT;
+		/* As on 4.19, stop the CPU anyway: its clocks are cut next */
+		CAM_WARN(CAM_ICP, "WFI poll timed out: status=0x%08x, stopping the ICP",
+			status);
 	}
 
 	val = cam_io_r(base + ICP_V1_CSR_CONTROL);
