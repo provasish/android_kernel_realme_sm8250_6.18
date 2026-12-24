@@ -208,7 +208,7 @@
 		};
 	};
 
-	sm8250-ssc {
+	sm8250_ssc: sm8250-ssc {
 		compatible = "oplus,sm8250-ssc";
 		oplus,project-id = <21623>;
 		vdd-supply = <&vreg_l10c_3p0>;

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Realme GT Neo 3T (RMX3371, project 21733, SM8250-AC) Linux 6.18 board DTS.
+ *
+ * The same phone as project 21623 for another region. The stock overlays only
+ * differ in the calibration of the second compass.
+ */
+
+#include "sm8250-oplus-21623.dts"
+
+/ {
+	oplus,dtsi_no = <21733>;
+	oplus,project-id = <21733>;
+};
+
+&sm8250_ssc {
+	oplus,project-id = <21733>;
+	/* The FDT handoff also tells this variant from 21623 by these values. */
+	oplus,soft-mag-parameter = <0x270e 0 0x02 0 0x68 1
+				    0x7a 0 0x23b9 0 0x10d 1
+				    0x28 0 0xc3 0 0x26eb 0>;
+};
