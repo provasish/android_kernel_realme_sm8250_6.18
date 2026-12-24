@@ -162,7 +162,7 @@
 			size = <0x0 0x800000>;
 		};
 
-		cdsp_region {
+		cdsp_region: cdsp_region {
 			compatible = "shared-dma-pool";
 			alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
 			reusable;
@@ -192,6 +192,14 @@
 			reusable;
 			alignment = <0x0 0x400000>;
 			size = <0x0 0x1000000>;
+		};
+
+		mailbox_mem: mailbox_region {
+			compatible = "shared-dma-pool";
+			no-map;
+			alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
+			alignment = <0x0 0x400000>;
+			size = <0x0 0x20000>;
 		};
 
 		xbl_uefi_log: memory@80880000 {
@@ -501,39 +509,6 @@
 	output-low;
 };
 
-/*
- * SDX55 modem on PCIe2. MSIs go through the GIC's message based SPIs; the
- * modem needs more vectors than the root port's own MSI block routes.
- */
-&intc {
-	msi-controller;
-	mbi-ranges = <864 32>;
-	mbi-alias = <0x0 0x17a10000>;
-};
-
-&pcie2 {
-	msi-parent = <&intc>;
-	status = "okay";
-
-	pcie@0 {
-		modem@0,0 {
-			reg = <0x10000 0x0 0x0 0x0 0x0>;
-			pinctrl-names = "default";
-			pinctrl-0 = <&ap2mdm_active>, <&mdm2ap_active>;
-			ap2mdm-status-gpios = <&tlmm 56 GPIO_ACTIVE_HIGH>;
-			ap2mdm-errfatal-gpios = <&tlmm 57 GPIO_ACTIVE_HIGH>;
-			mdm2ap-status-gpios = <&tlmm 3 GPIO_ACTIVE_HIGH>;
-			mdm2ap-errfatal-gpios = <&tlmm 1 GPIO_ACTIVE_HIGH>;
-		};
-	};
-};
-
-&pcie2_phy {
-	vdda-phy-supply = <&vreg_l5a_0p88>;
-	vdda-pll-supply = <&vreg_l9a_1p2>;
-	status = "okay";
-};
-
 &wcd938x {
 	qcom,micbias1-microvolt = <2700000>;
 	qcom,micbias2-microvolt = <2700000>;
@@ -662,19 +637,5 @@
 		drive-strength = <2>;
 		input-enable;
 		bias-pull-up;
-	};
-
-	ap2mdm_active: ap2mdm-active-state {
-		pins = "gpio56", "gpio57";
-		function = "gpio";
-		drive-strength = <16>;
-		bias-disable;
-	};
-
-	mdm2ap_active: mdm2ap-active-state {
-		pins = "gpio1", "gpio3";
-		function = "gpio";
-		drive-strength = <8>;
-		bias-disable;
 	};
 };
